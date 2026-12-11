@@ -1,202 +1,197 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
 import '../models/match_model.dart';
 import '../screens/match_details_screen.dart';
+import 'team_badge.dart';
+
+const _ink = Color(0xFF101A2D);
+const _green = Color(0xFF18B981);
 
 class MatchCard extends StatelessWidget {
-  final MatchModel match;
-
   const MatchCard({super.key, required this.match});
+
+  final MatchModel match;
 
   @override
   Widget build(BuildContext context) {
-    // Format time (assuming standard DateTime)
-    final hour = match.matchTime.hour.toString().padLeft(2, '0');
-    final minute = match.matchTime.minute.toString().padLeft(2, '0');
-    final kickoffTime = '$hour:$minute';
+    final confidence =
+        num.tryParse(
+          match.predictions['confidence']?.toString() ?? '',
+        )?.round() ??
+        0;
+    final pick = match.pick.isNotEmpty
+        ? match.pick
+        : match.predictions['winner']?.toString() ?? 'No pick';
+    final localTime = match.matchTime.toLocal();
 
-    // Extract prediction data safely
-    final prediction = match.predictions['winner'] ?? 'N/A';
-    final int confidence = match.predictions['confidence'] ?? 0;
-
-    return Card(
-      elevation: 4,
-      shadowColor: Colors.black12,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE9EDF2)),
+      ),
       child: InkWell(
+        borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => MatchDetailsScreen(match: match)),
         ),
-        borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              // --- Header: League & Time ---
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                  const Icon(
+                    Icons.emoji_events_outlined,
+                    size: 15,
+                    color: _green,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
                     child: Text(
-                      match.league.toUpperCase(),
+                      match.league,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue,
-                        letterSpacing: 0.5,
+                        color: Colors.black54,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      const Icon(Icons.access_time_rounded, size: 14, color: Colors.grey),
-                      const SizedBox(width: 4),
-                      Text(
-                        kickoffTime,
+                  if (match.status.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Text(
+                        match.status.toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey,
+                          color: _green,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ],
+                    ),
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: Colors.black45,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    DateFormat('EEE, HH:mm').format(localTime),
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
-              
-              const SizedBox(height: 20),
-
-              // --- Body: Teams vs Info ---
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Divider(height: 1, color: Color(0xFFEEF0F4)),
+              ),
               Row(
                 children: [
-                  // Home Team
                   Expanded(
-                    child: Column(
-                      children: [
-                        _TeamAvatar(name: match.homeTeam),
-                        const SizedBox(height: 8),
-                        Text(
-                          match.homeTeam,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                      ],
+                    child: _TeamLabel(
+                      name: match.homeTeam,
+                      imageUrl: match.homeFlagUrl,
                     ),
                   ),
-                  
-                  // VS Badge
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.grey[100],
+                      color: const Color(0xFFF3F5F7),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.grey[300]!),
                     ),
                     child: const Text(
-                      "VS",
+                      'VS',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: Colors.grey,
-                        fontSize: 12,
+                        color: Colors.black45,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 10,
                       ),
                     ),
                   ),
-
-                  // Away Team
                   Expanded(
-                    child: Column(
-                      children: [
-                        _TeamAvatar(name: match.awayTeam, isAway: true),
-                        const SizedBox(height: 8),
-                        Text(
-                          match.awayTeam,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                      ],
+                    child: _TeamLabel(
+                      name: match.awayTeam,
+                      imageUrl: match.awayFlagUrl,
+                      alignEnd: true,
                     ),
                   ),
                 ],
               ),
-
-              const SizedBox(height: 20),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-
-              // --- Footer: Prediction & Insights ---
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Prediction Badge
-                  Row(
-                    children: [
-                      const Text(
-                        "PICK:",
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Colors.green.withOpacity(0.2)),
-                        ),
-                        child: Text(
-                          prediction,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  // Confidence Meter
-                  if (confidence > 0)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          "$confidence% Conf.",
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          width: 80,
-                          height: 4,
-                          child: LinearProgressIndicator(
-                            value: confidence / 100,
-                            backgroundColor: Colors.grey[200],
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              _getConfidenceColor(confidence),
-                            ),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ],
+              const SizedBox(height: 15),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4FAF7),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 15,
+                      color: _green,
                     ),
-                ],
+                    const SizedBox(width: 7),
+                    Text(
+                      match.market.isEmpty ? 'TIP' : match.market.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.black45,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        pick,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (match.odds != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Text(
+                          match.odds!,
+                          style: const TextStyle(
+                            color: _ink,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    if (confidence > 0)
+                      Text(
+                        '$confidence%',
+                        style: const TextStyle(
+                          color: _green,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -204,40 +199,41 @@ class MatchCard extends StatelessWidget {
       ),
     );
   }
-
-  Color _getConfidenceColor(int score) {
-    if (score >= 80) return Colors.green;
-    if (score >= 50) return Colors.orange;
-    return Colors.red;
-  }
 }
 
-// Helper widget for Team Icons (Placeholder if no image URL)
-class _TeamAvatar extends StatelessWidget {
-  final String name;
-  final bool isAway;
+class _TeamLabel extends StatelessWidget {
+  const _TeamLabel({
+    required this.name,
+    required this.imageUrl,
+    this.alignEnd = false,
+  });
 
-  const _TeamAvatar({required this.name, this.isAway = false});
+  final String name;
+  final String? imageUrl;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: isAway ? Colors.red.withOpacity(0.1) : Colors.blue.withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: Text(
-          name.substring(0, 1).toUpperCase(),
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: isAway ? Colors.red : Colors.blue,
+    final alignment = alignEnd
+        ? CrossAxisAlignment.end
+        : CrossAxisAlignment.start;
+    return Column(
+      crossAxisAlignment: alignment,
+      children: [
+        TeamBadge(name: name, imageUrl: imageUrl),
+        const SizedBox(height: 7),
+        Text(
+          name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: alignEnd ? TextAlign.right : TextAlign.left,
+          style: const TextStyle(
+            color: _ink,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
           ),
         ),
-      ),
+      ],
     );
   }
 }

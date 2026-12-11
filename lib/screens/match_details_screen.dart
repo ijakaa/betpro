@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart'; // Add intl to pubspec.yaml for date formatting
+
 import '../models/match_model.dart';
+import '../widgets/team_badge.dart';
+
+const _ink = Color(0xFF101A2D);
+const _green = Color(0xFF18B981);
 
 class MatchDetailsScreen extends StatelessWidget {
   final MatchModel match;
@@ -8,8 +13,9 @@ class MatchDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Format Date: "Mon, 12 Oct • 19:45"
-    final formattedDate = DateFormat('EEE, d MMM • HH:mm').format(match.matchTime);
+    final formattedDate = DateFormat(
+      'EEE, d MMM • HH:mm',
+    ).format(match.matchTime.toLocal());
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA), // Light grey background
@@ -20,11 +26,15 @@ class MatchDetailsScreen extends StatelessWidget {
         leading: Container(
           margin: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
+            color: Colors.white.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(8),
           ),
           child: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Colors.white),
+            icon: const Icon(
+              Icons.arrow_back_ios_new,
+              size: 18,
+              color: Colors.white,
+            ),
             onPressed: () => Navigator.pop(context),
           ),
         ),
@@ -41,7 +51,7 @@ class MatchDetailsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSectionTitle(context, 'AI Predictions'),
+                  _buildSectionTitle(context, 'Tip & predictions'),
                   const SizedBox(height: 12),
                   _buildPredictionGrid(context),
 
@@ -49,7 +59,7 @@ class MatchDetailsScreen extends StatelessWidget {
                   _buildSectionTitle(context, 'Head-to-Head'),
                   const SizedBox(height: 12),
                   _buildH2HList(),
-                  
+
                   const SizedBox(height: 30), // Bottom spacing
                 ],
               ),
@@ -57,20 +67,16 @@ class MatchDetailsScreen extends StatelessWidget {
           ],
         ),
       ),
-      // Optional: A "Bet Now" button at the bottom
       bottomNavigationBar: Container(
         padding: const EdgeInsets.all(16),
         color: Colors.white,
-        child: ElevatedButton(
-          onPressed: () {},
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.indigo,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: const Text(
-            'View Odds on Bet365',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+        child: const Text(
+          'Tips are for information only. Bet responsibly.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Colors.black54,
           ),
         ),
       ),
@@ -86,7 +92,7 @@ class MatchDetailsScreen extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1A237E), Color(0xFF3949AB)], // Deep Indigo
+          colors: [_ink, Color(0xFF1E3552)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(30),
@@ -101,7 +107,7 @@ class MatchDetailsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
+                color: Colors.white.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -120,18 +126,41 @@ class MatchDetailsScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildTeamColumn(match.homeTeam, TextAlign.center),
+                _buildTeamColumn(
+                  match.homeTeam,
+                  TextAlign.center,
+                  match.homeFlagUrl,
+                ),
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Column(
                     children: [
-                      const Text("VS", style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 18)),
+                      Text(
+                        match.homeScore != null && match.awayScore != null
+                            ? '${match.homeScore} - ${match.awayScore}'
+                            : 'VS',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Text(date, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      Text(
+                        date,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                _buildTeamColumn(match.awayTeam, TextAlign.center),
+                _buildTeamColumn(
+                  match.awayTeam,
+                  TextAlign.center,
+                  match.awayFlagUrl,
+                ),
               ],
             ),
           ],
@@ -140,25 +169,11 @@ class MatchDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTeamColumn(String teamName, TextAlign align) {
+  Widget _buildTeamColumn(String teamName, TextAlign align, String? flagUrl) {
     return Expanded(
       child: Column(
         children: [
-          // Placeholder Logo
-          Container(
-            width: 60,
-            height: 60,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                teamName.substring(0, 1),
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.indigo),
-              ),
-            ),
-          ),
+          TeamBadge(name: teamName, imageUrl: flagUrl, size: 60),
           const SizedBox(height: 12),
           Text(
             teamName,
@@ -177,35 +192,47 @@ class MatchDetailsScreen extends StatelessWidget {
   Widget _buildSectionTitle(BuildContext context, String title) {
     return Row(
       children: [
-        Container(width: 4, height: 18, color: Colors.indigo),
+        Container(width: 4, height: 18, color: _green),
         const SizedBox(width: 8),
         Text(
           title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
         ),
       ],
     );
   }
 
   Widget _buildPredictionGrid(BuildContext context) {
-    final winner = match.predictions['winner'] ?? '-';
-    final btts = match.predictions['btts'] ?? '-';
-    final over25 = match.predictions['over25'] == true ? "Yes" : "No";
-    final confidence = match.predictions['confidence'] ?? 0;
+    final pick = match.pick.isNotEmpty
+        ? match.pick
+        : match.predictions['winner']?.toString() ?? '-';
+    final market = match.market.isNotEmpty
+        ? match.market
+        : match.predictions['market']?.toString() ?? '-';
+    final odds = match.odds ?? match.predictions['odds']?.toString();
+    final confidence =
+        (num.tryParse(match.predictions['confidence']?.toString() ?? '') ?? 0)
+            .clamp(0, 100)
+            .toInt();
 
     return Column(
       children: [
-        // Main Winner Card
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withValues(alpha: 0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -213,9 +240,23 @@ class MatchDetailsScreen extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("PREDICTED WINNER", style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
+                  const Text(
+                    "PREDICTION",
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(winner, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  Text(
+                    pick,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
                 ],
               ),
               // Circular Confidence
@@ -228,56 +269,70 @@ class MatchDetailsScreen extends StatelessWidget {
                     child: CircularProgressIndicator(
                       value: confidence / 100,
                       backgroundColor: Colors.grey[200],
-                      valueColor: const AlwaysStoppedAnimation(Colors.green),
+                      valueColor: const AlwaysStoppedAnimation(_green),
                       strokeWidth: 5,
                     ),
                   ),
                   Text(
                     "$confidence%",
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
-              )
+              ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        // Secondary Market Cards
         Row(
           children: [
-            Expanded(child: _buildInfoCard("BTTS", btts, btts == "Yes")),
+            Expanded(child: _buildInfoCard("Market", market)),
             const SizedBox(width: 12),
-            Expanded(child: _buildInfoCard("Over 2.5 Goals", over25, over25 == "Yes")),
+            Expanded(child: _buildInfoCard("Odds", odds ?? "Not listed")),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildInfoCard(String title, String value, bool isPositive) {
+  Widget _buildInfoCard(String title, String value) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withValues(alpha: 0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title.toUpperCase(), style: const TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold)),
+          Text(
+            title.toUpperCase(),
+            style: const TextStyle(
+              color: Colors.grey,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(
-                isPositive ? Icons.check_circle : Icons.cancel,
-                size: 16,
-                color: isPositive ? Colors.green : Colors.red,
-              ),
+              const Icon(Icons.info_outline_rounded, size: 16, color: _green),
               const SizedBox(width: 6),
               Text(
                 value,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -287,12 +342,15 @@ class MatchDetailsScreen extends StatelessWidget {
   }
 
   Widget _buildH2HList() {
-    final h2h = match.stats['h2h'] ?? [];
+    final h2h = match.stats['h2h'];
 
-    if (h2h.isEmpty) {
+    if (h2h is! List || h2h.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(8.0),
-        child: Text("No historical data available.", style: TextStyle(color: Colors.grey)),
+        child: Text(
+          "No historical data available.",
+          style: TextStyle(color: Colors.grey),
+        ),
       );
     }
 
@@ -305,7 +363,7 @@ class MatchDetailsScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.grey.withOpacity(0.2)),
+              border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
@@ -314,7 +372,10 @@ class MatchDetailsScreen extends StatelessWidget {
                 Expanded(
                   child: Text(
                     item.toString(),
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

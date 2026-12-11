@@ -1,29 +1,36 @@
 import 'package:flutter/foundation.dart';
+
+import '../models/home_feed_model.dart';
 import '../models/match_model.dart';
 import '../services/match_service.dart';
 
-
 class MatchesProvider extends ChangeNotifier {
-final MatchService _service = MatchService();
-List<MatchModel> _matches = [];
-bool _loading = false;
+  MatchesProvider({MatchService? service})
+    : _service = service ?? MatchService();
 
+  final MatchService _service;
+  HomeFeedModel _homeFeed = const HomeFeedModel.empty();
+  bool _loading = false;
+  String? _error;
 
-List<MatchModel> get matches => _matches;
-bool get loading => _loading;
+  HomeFeedModel get homeFeed => _homeFeed;
+  List<MatchModel> get matches => _homeFeed.predictions;
+  bool get loading => _loading;
+  String? get error => _error;
 
+  Future<void> loadMatches() async {
+    if (_loading) return;
 
-Future<void> loadMatches() async {
-_loading = true;
-notifyListeners();
-try {
-final fetched = await _service.fetchUpcomingMatches();
-_matches = fetched;
-} catch (e) {
-// handle errors
-} finally {
-_loading = false;
-notifyListeners();
-}
-}
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _homeFeed = await _service.fetchHomeFeed();
+    } on Exception catch (error) {
+      _error = error.toString();
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
 }
