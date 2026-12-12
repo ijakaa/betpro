@@ -74,8 +74,9 @@ flutter run \
   --dart-define=BETPRO_API_BASE_URL=https://247surebets.com \
   --dart-define=BETPRO_HOME_FEED_PATH=/api/v1/home-feed \
   --dart-define=BETPRO_REGISTER_PATH=/register \
-  --dart-define=BETPRO_API_LOGIN_PATH=/api/v1/login \
-  --dart-define=BETPRO_API_LOGOUT_PATH=/api/v1/logout
+  --dart-define=BETPRO_API_LOGIN_PATH=/login \
+  --dart-define=BETPRO_API_LOGOUT_PATH=/logout \
+  --dart-define=BETPRO_VIP_BETSLIPS_PATH=/api/v1/vip/betslips
 ```
 
 Pull down on a match feed to refresh. Tips are informational only; betting
@@ -84,10 +85,14 @@ involves risk, so never stake more than you can afford to lose.
 ## Accounts and access
 
 - Registration posts `name`, `email`, `password`, and `password_confirmation`
-  to `/register`; after a successful registration the app signs in via the API
-  login route.
-- Login posts `email` and `password` to `/api/v1/login`. The token and cached
-  user access fields are stored with platform secure storage.
+  to `/register`; after a successful registration the app signs in.
+- The default `/register`, `/login`, and `/logout` web routes use Laravel's
+  `/sanctum/csrf-cookie` handshake. The app carries the session/XSRF cookies,
+  sends `X-XSRF-TOKEN`, and follows same-origin Inertia redirects. If using the
+  JSON API login route instead, set `BETPRO_API_LOGIN_PATH` to its path (for
+  example `/api/v1/login`); API routes do not need the web CSRF handshake.
+- Login posts `email` and `password`. The API token and cached user access
+  fields are stored using platform secure storage.
 - The login response should contain a `token` and `user` object with `roles`,
   `permissions`, `plan`, and `subscription_status`. Admin is identified by the
   `admin` role or `access admin panel` permission; VIP by the `vip` role,
@@ -97,13 +102,16 @@ involves risk, so never stake more than you can afford to lose.
   The backend remains responsible for authorization; hiding client controls is
   not a substitute for the API's permission checks.
 - Sign-out clears the local secure session and attempts to revoke the token at
-  `/api/v1/logout`. Configure that path or add the route if it is not exposed.
+  `/api/v1/logout` using the bearer token. Configure
+  `BETPRO_API_LOGOUT_PATH` if your API route differs; failed server revocation
+  is reported while still clearing this device's session.
 
-The provided API login controller needs two adjustments for the app: read
-`$validated['email']` (not `$validated['email  ']`) and include the user with
-its roles, permissions, plan, and subscription status in the JSON response.
-Without that user data, token login works but the app intentionally cannot
-identify VIP/admin access.
+For the JSON API login controller, read `$validated['email']` (not
+`$validated['email  ']`) and include the user with its roles, permissions,
+plan, and subscription status in the JSON response. The web Inertia response
+can also provide `props.auth.user` and `props.flash.api_token`. Without user
+access fields in either response, token login can succeed but the app
+intentionally cannot identify VIP/admin access.
 
 ## Run and test
 

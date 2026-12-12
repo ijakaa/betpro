@@ -34,8 +34,33 @@ void main() {
     expect(unknown.accessLevel, 'Access not provided');
   });
 
+  test('logout revokes the token through the API route', () async {
+    final client = _QueueClient([http.Response('', 204)]);
+    final service = AuthService(
+      client: client,
+      baseUrl: 'https://247surebets.com',
+    );
+
+    await service.logout('test-token');
+
+    expect(client.requests.single.url.path, '/api/v1/logout');
+    expect(
+      client.requests.single.headers['authorization'],
+      'Bearer test-token',
+    );
+    expect(client.requests.single.headers.containsKey('x-xsrf-token'), isFalse);
+  });
+
   test('registration signs in and stores returned VIP access', () async {
     final client = _QueueClient([
+      http.Response(
+        '',
+        204,
+        headers: {
+          'set-cookie':
+              'XSRF-TOKEN=csrf%2Fvalue; Path=/; SameSite=Lax, laravel_session=session1; Path=/; HttpOnly; SameSite=Lax',
+        },
+      ),
       http.Response('', 204),
       http.Response(
         jsonEncode({
@@ -56,7 +81,11 @@ void main() {
     ]);
     final store = _MemorySessionStore();
     final auth = AuthProvider(
-      service: AuthService(client: client, baseUrl: 'https://247surebets.com'),
+      service: AuthService(
+        client: client,
+        baseUrl: 'https://247surebets.com',
+        loginPath: '/api/v1/login',
+      ),
       sessionStore: store,
     );
 
@@ -72,12 +101,80 @@ void main() {
     expect(auth.user?.isVip, isTrue);
     expect(auth.user?.accessLevel, 'VIP');
     expect(store.session?.token, 'test-token');
-    expect(client.requests.first.url.path, '/register');
+    expect(client.requests[0].url.path, '/sanctum/csrf-cookie');
+    expect(client.requests[1].url.path, '/register');
     expect(client.requests.last.url.path, '/api/v1/login');
+    expect(client.requests[1].headers['x-xsrf-token'], 'csrf/value');
+    expect(
+      client.requests[1].headers['cookie'],
+      contains('laravel_session=session1'),
+    );
     final registrationBody =
-        jsonDecode((client.requests.first as http.Request).body)
+        jsonDecode((client.requests[1] as http.Request).body)
             as Map<String, dynamic>;
     expect(registrationBody['password_confirmation'], 'Password123!');
+  });
+
+  test('web login sends CSRF cookies through the Inertia redirect', () async {
+    final client = _QueueClient([
+      http.Response(
+        '',
+        204,
+        headers: {
+          'set-cookie':
+              'XSRF-TOKEN=csrf-token; Path=/; SameSite=Lax, laravel_session=before; Path=/; HttpOnly',
+        },
+      ),
+      http.Response(
+        '',
+        302,
+        headers: {
+          'location': '/dashboard',
+          'set-cookie': 'laravel_session=after; Path=/; HttpOnly',
+        },
+      ),
+      http.Response(
+        jsonEncode({
+          'component': 'Dashboard',
+          'props': {
+            'auth': {
+              'user': {
+                'id': 12,
+                'name': 'VIP User',
+                'email': 'vip@example.com',
+                'plan': 'vip',
+                'subscription_status': 'active',
+                'roles': ['vip'],
+                'permissions': ['access vip tips'],
+              },
+            },
+            'flash': {'api_token': 'inertia-token'},
+          },
+        }),
+        200,
+      ),
+    ]);
+    final service = AuthService(
+      client: client,
+      baseUrl: 'https://247surebets.com',
+      loginPath: '/login',
+    );
+
+    final session = await service.login(
+      email: 'vip@example.com',
+      password: 'Password123!',
+    );
+
+    expect(client.requests[1].url.path, '/login');
+    expect(client.requests[1].headers['x-xsrf-token'], 'csrf-token');
+    expect(client.requests[2].url.path, '/dashboard');
+    expect(
+      client.requests[2].headers['cookie'],
+      contains('laravel_session=after'),
+    );
+    expect(client.requests[2].headers['x-inertia'], 'true');
+    expect(session.token, 'inertia-token');
+    expect(session.user.accessLevel, 'VIP');
   });
 
   test(
