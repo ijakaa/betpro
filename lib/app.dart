@@ -28,7 +28,7 @@ class _BetproAppState extends State<BetproApp> {
 
   Future<void> _initialize() async {
     await Future.wait([
-      context.read<MatchesProvider>().loadMatches(),
+      context.read<MatchesProvider>().init(),
       context.read<AuthProvider>().restoreSession(),
       Future<void>.delayed(const Duration(milliseconds: 1100)),
     ]);

@@ -27,7 +27,7 @@ class AuthUser {
 
   bool get isVip =>
       isAdmin ||
-      roles.any((role) => role.toLowerCase() == 'VIP') ||
+      roles.any((role) => role.toLowerCase() == 'vip') ||
       permissions.any(
         (permission) => permission.toLowerCase() == 'access vip tips',
       ) ||

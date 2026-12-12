@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +8,7 @@ import '../providers/matches_provider.dart';
 import '../widgets/matches_feed.dart';
 import '../widgets/team_badge.dart';
 import 'account_screen.dart';
-import 'today_screen.dart';
+import 'calendar_screen.dart';
 
 const _ink = Color(0xFF101A2D);
 const _green = Color(0xFF18B981);
@@ -23,20 +25,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _HomeTab(onTodayTap: () => setState(() => _selectedIndex = 1)),
-      const TodayScreen(),
-      const AccountScreen(),
-    ];
-
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(index: _selectedIndex, children: pages),
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: const [_HomeTab(), CalendarScreen(), AccountScreen()],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
+        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
         backgroundColor: Colors.white,
         indicatorColor: _green.withValues(alpha: 0.13),
         destinations: const [
@@ -46,9 +44,9 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.today_outlined),
-            selectedIcon: Icon(Icons.today_rounded),
-            label: 'Today',
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month_rounded),
+            label: 'Calendar',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
@@ -62,9 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HomeTab extends StatelessWidget {
-  const _HomeTab({required this.onTodayTap});
-
-  final VoidCallback onTodayTap;
+  const _HomeTab();
 
   @override
   Widget build(BuildContext context) {
@@ -85,220 +81,372 @@ class _HomeTab extends StatelessWidget {
       loading: provider.loading,
       error: provider.error,
       onRefresh: provider.loadMatches,
-      header: _HomeHeader(
-        stats: provider.homeFeed.stats,
-        onTodayTap: onTodayTap,
-      ),
+      header: const _HomeHeader(),
       footer: leagues.isEmpty ? null : _FeaturedLeagues(leagues: leagues),
-      emptyTitle: 'No predictions for today',
-      emptyMessage: 'Check back later for new match predictions.',
+      emptyTitle: 'No predictions found',
+      emptyMessage: 'Try another sport, date or search term.',
     );
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.stats, required this.onTodayTap});
+// ───────────────────────── Header ─────────────────────────
 
-  final HomeFeedStats stats;
-  final VoidCallback onTodayTap;
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(0, 12, 0, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: _ink,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.bolt_rounded, color: _green, size: 28),
-              ),
-              const SizedBox(width: 11),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '247SUREBETS',
-                      style: TextStyle(
-                        color: _ink,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    Text(
-                      'MATCH TIPS & INSIGHTS',
-                      style: TextStyle(
-                        color: Colors.black45,
-                        fontSize: 9,
-                        letterSpacing: 1,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Refresh tips',
-                onPressed: () => context.read<MatchesProvider>().loadMatches(),
-                icon: const Icon(Icons.refresh_rounded, color: _ink),
-              ),
-            ],
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: _TopBar(),
           ),
-          const SizedBox(height: 22),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: _ink,
-              borderRadius: BorderRadius.circular(22),
-              gradient: const LinearGradient(
-                colors: [_ink, Color(0xFF1E3552)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _green.withValues(alpha: 0.17),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'YOUR DAILY EDGE',
-                    style: TextStyle(
-                      color: Color(0xFF70E1B7),
-                      fontSize: 10,
-                      letterSpacing: 1,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Make every\nmatch count.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    height: 1.08,
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    const Icon(Icons.sports_soccer, color: _green, size: 17),
-                    const SizedBox(width: 7),
-                    Text(
-                      '${stats.totalPredictionsToday} predictions today',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: onTodayTap,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: const Text('View today'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          SizedBox(height: 14),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: _SearchBar(),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _StatTile(
-                  label: '7-day win rate',
-                  value: '${_formatRate(stats.winRate7d)}%',
-                  detail: '${stats.settled7d} settled',
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: _StatTile(
-                  label: 'Active leagues',
-                  value: '${stats.activeLeagues}',
-                  detail: '${stats.countriesTracked} countries',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
+          SizedBox(height: 14),
+          _AdSwiper(),
+          SizedBox(height: 14),
+          _SportTabs(),
+          SizedBox(height: 8),
         ],
       ),
     );
   }
 }
+
+class _TopBar extends StatelessWidget {
+  const _TopBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: _ink,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(Icons.bolt_rounded, color: _green, size: 28),
+        ),
+        const SizedBox(width: 11),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '247SUREBETS',
+                style: TextStyle(
+                  color: _ink,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              Text(
+                'MATCH TIPS & INSIGHTS',
+                style: TextStyle(
+                  color: Colors.black45,
+                  fontSize: 9,
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Refresh tips',
+          onPressed: () => context.read<MatchesProvider>().loadMatches(),
+          icon: const Icon(Icons.refresh_rounded, color: _ink),
+        ),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── Search ─────────────────────────
+
+class _SearchBar extends StatefulWidget {
+  const _SearchBar();
+
+  @override
+  State<_SearchBar> createState() => _SearchBarState();
+}
+
+class _SearchBarState extends State<_SearchBar> {
+  final _controller = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    setState(() {}); // refresh clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) context.read<MatchesProvider>().setSearch(value.trim());
+    });
+  }
+
+  void _clear() {
+    _controller.clear();
+    setState(() {});
+    context.read<MatchesProvider>().setSearch('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      onChanged: _onChanged,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 14, color: _ink),
+      decoration: InputDecoration(
+        hintText: 'Search teams, leagues or countries',
+        hintStyle: const TextStyle(color: Colors.black38, fontSize: 13),
+        prefixIcon: const Icon(Icons.search_rounded, color: Colors.black45),
+        suffixIcon: _controller.text.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: _clear,
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE9EDF2)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _green, width: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Ad swiper ─────────────────────────
+
+class _AdSwiper extends StatefulWidget {
+  const _AdSwiper();
+
+  @override
+  State<_AdSwiper> createState() => _AdSwiperState();
+}
+
+class _AdSwiperState extends State<_AdSwiper> {
+  final _controller = PageController(viewportFraction: 0.92);
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_controller.hasClients) return;
+      final count = context.read<MatchesProvider>().banners.length;
+      if (count < 2) return;
+      _controller.animateToPage(
+        (_page + 1) % count,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banners = context.watch<MatchesProvider>().banners;
+    if (banners.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 96,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: banners.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) {
+              final ad = banners[i];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        ad.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [_ink, Color(0xFF1E3552)],
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.campaign_rounded,
+                            color: _green,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'AD',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => context
+                              .read<MatchesProvider>()
+                              .openBanner(ad), // launch ad.targetUrl
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (banners.length > 1) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < banners.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                  width: i == _page ? 16 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == _page ? _green : const Color(0xFFD5DBE3),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ───────────────────────── Sport tabs ─────────────────────────
+
+class _SportTabs extends StatelessWidget {
+  const _SportTabs();
+
+  static IconData _icon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('basket')) return Icons.sports_basketball_rounded;
+    if (n.contains('cricket')) return Icons.sports_cricket_rounded;
+    if (n.contains('rugby')) return Icons.sports_rugby_rounded;
+    if (n.contains('football')) return Icons.sports_football_rounded;
+    if (n.contains('soccer')) return Icons.sports_soccer_rounded;
+    return Icons.emoji_events_rounded;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<MatchesProvider>();
+    final categories = provider.categories; // loaded dynamically from API
+    if (categories.isEmpty) return const SizedBox(height: 40);
+
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        itemCount: categories.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final c = categories[i];
+          final selected = c.id == provider.selectedCategory;
+          return GestureDetector(
+            onTap: () => context.read<MatchesProvider>().selectCategory(c.id),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: selected ? _ink : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: selected ? _ink : const Color(0xFFE9EDF2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _icon(c.name),
+                    size: 16,
+                    color: selected ? _green : Colors.black45,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    c.name,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : _ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Featured leagues ─────────────────────────
 
 String _formatRate(double rate) =>
     rate == rate.roundToDouble() ? rate.toStringAsFixed(0) : rate.toString();
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.detail,
-  });
-
-  final String label;
-  final String value;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.black54, fontSize: 10),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            detail,
-            style: const TextStyle(color: Colors.black45, fontSize: 10),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _FeaturedLeagues extends StatelessWidget {
   const _FeaturedLeagues({required this.leagues});
